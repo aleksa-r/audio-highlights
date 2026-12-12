@@ -1,0 +1,18 @@
+# conda env create -f environment.yml && conda activate audio-highlights
+name: audio-highlights
+channels:
+  - conda-forge
+dependencies:
+  - python=3.12
+  - numpy>=1.24
+  - pandas>=2.0
+  - librosa>=0.10
+  - pysoundfile>=0.12
+  - matplotlib>=3.7
+  - ffmpeg            # mp3 / mp4 decoding and lossless clip cutting
+  - streamlit>=1.36
+  - pytest
+  - ruff
+  - pip
+  - pip:
+      - -e .
