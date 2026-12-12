@@ -18,7 +18,7 @@ It comes in three forms: a **web app** for anyone, a **command-line tool** and a
 ```bash
 git clone https://github.com/aleksa-r/audio_sentiment.git
 cd audio_sentiment
-pip install -e ".[app]"
+pip install -e ".[app]"          # or: conda env create -f environment.yml
 ```
 
 ### 1. Web app (no coding needed)
@@ -38,9 +38,9 @@ audio-highlights podcast.mp3 --top 5 --clip 30 --export clips/
 
 ```
  rank start_hms end_hms  duration  score
-    1      0:56    1:16      20.0  1.000
-    2      0:23    0:43      20.0  0.634
-    3      1:33    1:53      20.0  0.565
+    1      0:52    1:12      20.0  1.000
+    2      0:22    0:42      20.0  0.676
+    3      1:23    1:43      20.0  0.559
 ```
 
 Useful flags:
@@ -49,7 +49,7 @@ Useful flags:
 |---|---|
 | `--top N` | number of highlights |
 | `--clip S` | clip length in seconds (`0` = follow the detected moment exactly) |
-| `--sensitivity P` | 0–1, higher keeps only the most intense moments |
+| `--sensitivity P` | 0–1 (default 0.7), higher keeps only the most intense moments |
 | `--export DIR` | save clips as WAV |
 | `--cut DIR` | cut the **original file** (keeps video) with ffmpeg, without re-encoding |
 | `--json` / `--plot chart.png` | machine-readable output / analysis chart |
@@ -82,14 +82,40 @@ It writes `demo_output/` with the test recording, the clips and this chart:
    **loudness** (RMS energy in dB) and **onset strength**, i.e. how many sudden sound
    events begin, which is what laughter, clapping and cheering have in common.
 2. **Excitement curve.** Both features are robustly standardised (median/IQR, so a single
-   bang doesn't dominate), averaged and smoothed over ~1 s.
+   bang doesn't dominate), blended 75 % loudness / 25 % onsets and smoothed over ~2 s.
 3. **Moments.** Frames above a percentile threshold (*strictness*) form active regions.
    Regions closer than `min_gap` are merged; regions shorter than `min_duration` are dropped.
 4. **Ranking.** Each region is scored by the *area* of the curve above the threshold, so
    a moment that is both loud **and** sustained wins over a short spike. The best
-   non-overlapping regions become clips, with a little lead-in so they don't start abruptly.
+   non-overlapping regions become clips: short moments keep a little lead-in, long ones are
+   centred on their most intense part.
 
-No model or training data is needed. It is fast (minutes of audio per second) and runs offline.
+No model or training data is needed. It is fast (about 10 minutes of audio per second) and
+runs offline.
+
+## Results on public recordings
+
+`python examples/benchmark_public_audio.py` builds 2-minute test recordings from two public
+datasets: continuous **LibriSpeech** read speech (CC BY 4.0) with 2–4 real **laughter and
+applause** recordings from **ESC-50** (CC BY-NC 3.0) inserted at random times and loudness
+(−3 to +9 dB relative to the speech). The detector is asked for as many highlights as there
+are events. Settings were tuned on mixtures built from ESC-50 folds 1–3 and evaluated on
+40 mixtures from folds 4–5, so the test clips were never seen during tuning.
+
+| detector (held-out folds) | events found | highlights correct | F1 |
+|---|---|---|---|
+| onset strength only | 38.5 % | 39.4 % | 39.0 % |
+| first version (50/50 blend, 1 s smoothing, strictness 0.8) | 71.9 % | 67.9 % | 69.8 % |
+| **current defaults** (75 % loudness, 2 s smoothing, strictness 0.7) | **98.8 %** | **95.8 %** | **97.3 %** |
+| loudness only (same smoothing / strictness) | 99.2 % | 99.2 % | 99.2 % |
+
+What the benchmark changed: ordinary speech is full of onsets, so onset strength alone
+can't tell a lively moment from talking, and the original equal blend under-weighted
+loudness. On these folds loudness alone did marginally better than the tuned 75/25 blend
+(which won on the tuning folds). The blend is kept because onsets help with percussive
+events such as clapping in quiet rooms; set `loudness_weight=1.0` to use loudness only.
+
+Neither dataset is redistributed: the script downloads them into `~/.cache/audio_highlights`.
 
 ## Deploy it for free
 
@@ -108,7 +134,8 @@ src/audio_highlights/
     cli.py        `audio-highlights` command
 app/streamlit_app.py   web app
 examples/demo.py       end-to-end demo
-tests/                 unit tests + headless app test
+examples/benchmark_public_audio.py   evaluation on LibriSpeech + ESC-50
+tests/                 11 unit tests + headless app test
 ```
 
 ## Development

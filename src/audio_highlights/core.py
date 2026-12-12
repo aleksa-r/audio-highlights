@@ -4,8 +4,8 @@ The pipeline is intentionally simple and transparent:
 
 1. **Features** - short-term energy (RMS, in dB) and onset strength (how many sudden
    sound events happen, e.g. laughter, applause, raised voices).
-2. **Excitement score** - both features are robustly standardised, averaged and
-   smoothed over a short window, giving one curve per audio frame.
+2. **Excitement score** - both features are robustly standardised, blended (75 % loudness,
+   25 % onsets by default) and smoothed over ~2 s, giving one curve per audio frame.
 3. **Regions** - frames above a percentile threshold form "active" regions. Regions
    separated by less than ``min_gap`` seconds are merged, regions shorter than
    ``min_duration`` are dropped.
@@ -14,7 +14,8 @@ The pipeline is intentionally simple and transparent:
    non-overlapping regions become clips of ``clip_length`` seconds.
 
 The detection step (:func:`detect_highlights`) works on any 1-D score, so it is easy
-to test and to reuse with other features.
+to test and to reuse with other features. Default parameters were tuned on public speech +
+laughter/applause recordings (see ``examples/benchmark_public_audio.py``).
 """
 
 from __future__ import annotations
@@ -41,6 +42,8 @@ class HighlightConfig:
         sensitivity: Percentile (0-1) of the score used as activity threshold.
             Higher means fewer, more intense highlights.
         smoothing: Width (s) of the moving-average window applied to the score.
+        loudness_weight: Share of loudness (RMS) in the score; the rest is onset strength.
+            ``1.0`` = loudness only, ``0.0`` = onsets only.
         hop_length: Hop size (samples) of the frame analysis.
     """
 
@@ -49,8 +52,9 @@ class HighlightConfig:
     min_gap: float = 3.0
     clip_length: float | None = 20.0
     pre_roll: float = 2.0
-    sensitivity: float = 0.80
-    smoothing: float = 1.0
+    sensitivity: float = 0.70
+    smoothing: float = 2.0
+    loudness_weight: float = 0.75
     hop_length: int = 512
 
     def __post_init__(self) -> None:
@@ -62,6 +66,8 @@ class HighlightConfig:
             raise ValueError("durations must be non-negative")
         if self.clip_length is not None and self.clip_length <= 0:
             raise ValueError("clip_length must be positive or None")
+        if not 0.0 <= self.loudness_weight <= 1.0:
+            raise ValueError("loudness_weight must be between 0 and 1")
 
 
 @dataclass(frozen=True)
@@ -133,7 +139,7 @@ def _moving_average(x: np.ndarray, width: int) -> np.ndarray:
 
 
 def excitement_score(
-    y: np.ndarray, sr: int, hop_length: int = 512, smoothing: float = 1.0
+    y: np.ndarray, sr: int, hop_length: int = 512, smoothing: float = 2.0, loudness_weight: float = 0.75
 ) -> tuple[np.ndarray, np.ndarray]:
     """Compute a per-frame excitement score in ``[0, 1]``.
 
@@ -142,6 +148,7 @@ def excitement_score(
         sr: Sample rate in Hz.
         hop_length: Frame hop in samples.
         smoothing: Moving-average window in seconds.
+        loudness_weight: Weight of loudness vs. onset strength (0-1).
 
     Returns:
         ``(times, score)`` - frame centre times in seconds and the score.
@@ -158,7 +165,8 @@ def excitement_score(
     onset = librosa.onset.onset_strength(y=y, sr=sr, hop_length=hop_length)
 
     n = min(len(rms_db), len(onset))
-    raw = 0.5 * _robust_z(rms_db[:n]) + 0.5 * _robust_z(onset[:n])
+    w = loudness_weight
+    raw = w * _robust_z(rms_db[:n]) + (1 - w) * _robust_z(onset[:n])
 
     width = max(1, int(round(smoothing * sr / hop_length)))
     smooth = _moving_average(raw, width)
@@ -236,7 +244,13 @@ def detect_highlights(
             end = min(total, times[b - 1] + dt)
         else:
             length = min(cfg.clip_length, total)
-            start = max(0.0, min(times[a] - cfg.pre_roll, total - length))
+            region_start = times[a] - cfg.pre_roll
+            region_end = times[b - 1] + dt
+            if region_end - region_start <= length:
+                start = region_start  # whole moment fits: keep the lead-in
+            else:  # long moment: centre the clip on its most intense part
+                start = min(max(times[peak] - 0.4 * length, region_start), region_end - length)
+            start = max(0.0, min(start, total - length))
             end = start + length
         if any(start < e and s < end for s, e, *_ in chosen):
             continue  # overlaps a better highlight
@@ -263,7 +277,8 @@ def detect_highlights(
 def analyze(y: np.ndarray, sr: int, config: HighlightConfig | None = None) -> AnalysisResult:
     """Run the full pipeline on a mono waveform."""
     cfg = config or HighlightConfig()
-    times, score = excitement_score(y, sr, hop_length=cfg.hop_length, smoothing=cfg.smoothing)
+    times, score = excitement_score(y, sr, hop_length=cfg.hop_length, smoothing=cfg.smoothing,
+                                    loudness_weight=cfg.loudness_weight)
     duration = len(y) / sr
     highlights, threshold = detect_highlights(times, score, cfg, duration=duration)
     return AnalysisResult(

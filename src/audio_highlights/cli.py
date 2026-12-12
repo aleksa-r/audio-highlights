@@ -19,8 +19,8 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--top", type=int, default=5, help="number of highlights (default 5)")
     p.add_argument("--clip", type=float, default=20.0,
                    help="clip length in seconds; 0 keeps detected boundaries (default 20)")
-    p.add_argument("--sensitivity", type=float, default=0.80,
-                   help="activity threshold percentile 0-1; higher = stricter (default 0.8)")
+    p.add_argument("--sensitivity", type=float, default=0.70,
+                   help="activity threshold percentile 0-1; higher = stricter (default 0.7)")
     p.add_argument("--min-duration", type=float, default=2.0, help="min active seconds")
     p.add_argument("--min-gap", type=float, default=3.0, help="merge regions closer than this")
     p.add_argument("--export", metavar="DIR", help="write WAV clips to this folder")

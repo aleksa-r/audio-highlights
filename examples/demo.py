@@ -29,7 +29,7 @@ def main() -> None:
         print("Synthetic recording written to demo_output/example.wav")
         print("True lively moments (s):", events)
 
-    config = HighlightConfig(max_highlights=3, clip_length=15, sensitivity=0.8)
+    config = HighlightConfig(max_highlights=3, clip_length=15)
     result = analyze(y, sr, config)
 
     print("\nDetected highlights:")

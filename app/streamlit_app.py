@@ -52,7 +52,7 @@ with st.sidebar:
                       help="Off: each clip follows the detected moment exactly.")
     clip = st.slider("Clip length (seconds)", 5, 120, 20, disabled=not fixed)
     sensitivity = st.slider(
-        "Strictness", 0.50, 0.98, 0.80, 0.01,
+        "Strictness", 0.50, 0.98, 0.70, 0.01,
         help="Higher keeps only the most intense moments.",
     )
     with st.expander("Advanced"):
@@ -120,7 +120,8 @@ with st.expander("How does it work?"):
         """
         1. The recording is split into short frames and two things are measured in each:
            **loudness** and **onset strength** (how many sudden sounds start).
-        2. Both are combined into one *excitement* curve and smoothed over about a second.
+        2. Both are combined into one *excitement* curve (mostly loudness: ordinary speech has
+           plenty of onsets too) and smoothed over about two seconds.
         3. Moments where the curve stays above the strictness threshold become candidates;
            nearby ones are merged and very short ones are dropped.
         4. Candidates are ranked by how loud **and** how long they are, and the best ones

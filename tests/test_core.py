@@ -44,6 +44,15 @@ def test_detect_ranks_by_area_and_avoids_overlap():
     assert all(h.duration == pytest.approx(30) for h in hl)
 
 
+def test_long_moment_clip_is_centred_on_peak():
+    times = np.arange(0, 200, 0.1)
+    score = np.where((times > 40) & (times < 120), 0.5, 0.0)
+    score[(times > 100) & (times < 104)] = 1.0  # the real climax, late in a long region
+    cfg = HighlightConfig(sensitivity=0.5, clip_length=20, max_highlights=1)
+    hl, _ = detect_highlights(times, score, cfg)
+    assert hl[0].start <= 102 <= hl[0].end
+
+
 def test_clip_is_kept_inside_the_file():
     times = np.arange(0, 60, 0.1)
     score = np.where(times > 55, 1.0, 0.0)
