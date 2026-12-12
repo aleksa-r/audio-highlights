@@ -1,8 +1,9 @@
 # 🎧 Audio Highlights
 
-[![CI](https://github.com/aleksa-r/audio_sentiment/actions/workflows/ci.yml/badge.svg)](https://github.com/aleksa-r/audio_sentiment/actions/workflows/ci.yml)
+[![CI](https://github.com/aleksa-r/audio-highlights/actions/workflows/ci.yml/badge.svg)](https://github.com/aleksa-r/audio-highlights/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/python-3.10%2B-blue)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green)
+[![Open in Streamlit](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://audio-highlights.streamlit.app)
 
 **Find the most lively moments in any recording** (laughter, applause, cheering, raised
 voices) and get them back as ready-to-share clips. It works for podcasts, meetings,
@@ -11,13 +12,15 @@ lectures, live streams and match commentary, on audio or video files.
 It comes in three forms: a **web app** for anyone, a **command-line tool** and a small
 **Python library**.
 
+**▶ Try it online, no installation: [audio-highlights.streamlit.app](https://audio-highlights.streamlit.app)**
+
 ![Web app](docs/app_screenshot.png)
 
 ## Quick start
 
 ```bash
-git clone https://github.com/aleksa-r/audio_sentiment.git
-cd audio_sentiment
+git clone https://github.com/aleksa-r/audio-highlights.git
+cd audio-highlights
 pip install -e ".[app]"          # or: conda env create -f environment.yml
 ```
 
@@ -119,9 +122,10 @@ Neither dataset is redistributed: the script downloads them into `~/.cache/audio
 
 ## Deploy it for free
 
-The app is ready for [Streamlit Community Cloud](https://streamlit.io/cloud): create
-an app from this repository with main file `app/streamlit_app.py`. `requirements.txt`
-and `packages.txt` (ffmpeg, for mp3/mp4 support) are picked up automatically.
+The public instance runs on [Streamlit Community Cloud](https://streamlit.io/cloud). To host
+your own copy, fork the repository and create an app with main file `app/streamlit_app.py`.
+Streamlit picks up `app/requirements.txt` and `app/packages.txt` (ffmpeg, for mp3/mp4 support)
+automatically.
 
 ## Project layout
 
